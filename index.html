@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SOCK RIOT — Operator Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&family=Barlow+Condensed:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --red: #E8302A;
+      --red-dim: #9B1F1B;
+      --orange: #FF6B35;
+      --black: #0A0A0A;
+      --surface: #111111;
+      --surface2: #1A1A1A;
+      --surface3: #222222;
+      --border: #2A2A2A;
+      --text: #F0EDE6;
+      --muted: #666666;
+      --green: #39D353;
+      --yellow: #F0C040;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--black); color: var(--text); font-family: 'Space Mono', monospace; min-height: 100vh; overflow-x: hidden; }
+    body::before { content: ''; position: fixed; inset: 0; background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.15) 2px, rgba(0,0,0,0.15) 4px); pointer-events: none; z-index: 1000; }
+    header { display: flex; align-items: center; justify-content: space-between; padding: 18px 32px; border-bottom: 1px solid var(--border); background: var(--surface); position: sticky; top: 0; z-index: 100; }
+    .logo { display: flex; align-items: baseline; gap: 10px; }
+    .logo-sock { font-family: 'Bebas Neue', sans-serif; font-size: 38px; color: var(--red); letter-spacing: 3px; line-height: 1; }
+    .logo-riot { font-family: 'Bebas Neue', sans-serif; font-size: 38px; color: var(--text); letter-spacing: 3px; line-height: 1; }
+    .logo-tag { font-family: 'Barlow Condensed', sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); margin-left: 4px; }
+    .header-right { display: flex; align-items: center; gap: 24px; }
+    .last-sync { font-size: 10px; color: var(--muted); letter-spacing: 1px; }
+    .sync-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green); margin-right: 6px; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+    .ticker { background: var(--red); padding: 7px 0; overflow: hidden; white-space: nowrap; }
+    .ticker-inner { display: inline-block; animation: ticker 28s linear infinite; }
+    .ticker-inner span { font-family: 'Barlow Condensed', sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; padding: 0 48px; color: #fff; }
+    .ticker-inner span::before { content: '✦'; margin-right: 40px; opacity: 0.6; }
+    @keyframes ticker { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+    main { padding: 28px 32px; max-width: 1400px; margin: 0 auto; }
+    .section-label { font-family: 'Barlow Condensed', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 4px; text-transform: uppercase; color: var(--red); margin-bottom: 14px; display: flex; align-items: center; gap: 10px; }
+    .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
+    .kpi-card { background: var(--surface); border: 1px solid var(--border); padding: 20px 22px; position: relative; overflow: hidden; transition: border-color 0.2s; }
+    .kpi-card:hover { border-color: var(--red-dim); }
+    .kpi-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--red); }
+    .kpi-label { font-family: 'Barlow Condensed', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+    .kpi-value { font-family: 'Bebas Neue', sans-serif; font-size: 46px; line-height: 1; color: var(--text); letter-spacing: 1px; }
+    .kpi-value.money::before { content: '$'; font-size: 24px; vertical-align: top; padding-top: 8px; display: inline-block; color: var(--muted); }
+    .kpi-delta { font-size: 10px; margin-top: 6px; color: var(--muted); }
+    .kpi-delta.up { color: var(--green); }
+    .kpi-delta.down { color: var(--red); }
+    .mid-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-bottom: 28px; }
+    .panel { background: var(--surface); border: 1px solid var(--border); overflow: hidden; }
+    .panel-header { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--surface2); }
+    .panel-title { font-family: 'Barlow Condensed', sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--text); }
+    .panel-meta { font-size: 10px; color: var(--muted); }
+    .panel-body { padding: 16px 18px; }
+    .rev-chart { display: flex; align-items: flex-end; gap: 6px; height: 120px; padding: 8px 0; }
+    .rev-bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+    .rev-bar { width: 100%; background: var(--red-dim); transition: background 0.2s; min-height: 2px; }
+    .rev-bar.today { background: var(--red); }
+    .rev-bar:hover { background: var(--orange); }
+    .rev-bar-label { font-size: 9px; color: var(--muted); font-family: 'Barlow Condensed', sans-serif; letter-spacing: 1px; }
+    .rev-total-row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .rev-total-label { font-size: 10px; color: var(--muted); letter-spacing: 2px; font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; }
+    .rev-total-val { font-family: 'Bebas Neue', sans-serif; font-size: 28px; color: var(--green); letter-spacing: 1px; }
+    .order-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); gap: 10px; }
+    .order-row:last-child { border-bottom: none; }
+    .order-id { font-family: 'Bebas Neue', sans-serif; font-size: 18px; color: var(--red); letter-spacing: 1px; min-width: 56px; }
+    .order-info { flex: 1; min-width: 0; }
+    .order-name { font-family: 'Barlow Condensed', sans-serif; font-size: 13px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .order-items { font-size: 10px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .order-right { text-align: right; flex-shrink: 0; }
+    .order-amount { font-family: 'Bebas Neue', sans-serif; font-size: 18px; color: var(--text); }
+    .order-status { font-size: 9px; letter-spacing: 2px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; text-transform: uppercase; margin-top: 2px; }
+    .status-new { color: var(--yellow); }
+    .status-fulfilled { color: var(--green); }
+    .status-shipped { color: #4FC3F7; }
+    .seller-row { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+    .seller-row:last-child { border-bottom: none; }
+    .seller-rank { font-family: 'Bebas Neue', sans-serif; font-size: 22px; color: var(--muted); min-width: 22px; text-align: center; }
+    .seller-rank.gold { color: #F0C040; } .seller-rank.silver { color: #A0A0A0; } .seller-rank.bronze { color: #CD7F32; }
+    .seller-info { flex: 1; min-width: 0; }
+    .seller-name { font-family: 'Barlow Condensed', sans-serif; font-size: 13px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .seller-sku { font-size: 10px; color: var(--muted); }
+    .seller-bar-wrap { flex: 1; max-width: 80px; }
+    .seller-bar-bg { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+    .seller-bar-fill { height: 100%; background: var(--red); border-radius: 2px; }
+    .seller-units { font-family: 'Bebas Neue', sans-serif; font-size: 18px; color: var(--text); min-width: 30px; text-align: right; }
+    .inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+    .inv-card { background: var(--surface2); border: 1px solid var(--border); padding: 12px 14px; position: relative; }
+    .inv-name { font-family: 'Barlow Condensed', sans-serif; font-size: 12px; font-weight: 700; color: var(--text); line-height: 1.3; margin-bottom: 8px; }
+    .inv-sku { font-size: 9px; color: var(--muted); margin-bottom: 8px; letter-spacing: 1px; }
+    .inv-stock-row { display: flex; align-items: baseline; justify-content: space-between; }
+    .inv-count { font-family: 'Bebas Neue', sans-serif; font-size: 28px; line-height: 1; }
+    .inv-count.good { color: var(--green); } .inv-count.low { color: var(--yellow); } .inv-count.critical { color: var(--red); animation: blink 1s step-start infinite; }
+    @keyframes blink { 50% { opacity: 0.4; } }
+    .inv-label { font-size: 9px; color: var(--muted); font-family: 'Barlow Condensed', sans-serif; letter-spacing: 2px; text-transform: uppercase; }
+    .inv-alert { position: absolute; top: 8px; right: 8px; font-size: 9px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; padding: 2px 6px; }
+    .inv-alert.low { background: rgba(240,192,64,0.15); color: var(--yellow); border: 1px solid rgba(240,192,64,0.3); }
+    .inv-alert.critical { background: rgba(232,48,42,0.15); color: var(--red); border: 1px solid rgba(232,48,42,0.3); }
+    .atlas-panel { margin-bottom: 28px; }
+    .atlas-inner { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--red); padding: 20px 24px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px; }
+    .atlas-metric { display: flex; flex-direction: column; gap: 4px; }
+    .atlas-metric-label { font-family: 'Barlow Condensed', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); }
+    .atlas-metric-value { font-family: 'Bebas Neue', sans-serif; font-size: 36px; color: var(--text); line-height: 1; }
+    .atlas-metric-sub { font-size: 10px; color: var(--muted); }
+    .atlas-metric-sub.good { color: var(--green); } .atlas-metric-sub.warn { color: var(--yellow); }
+    .atlas-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: rgba(232,48,42,0.1); border: 1px solid rgba(232,48,42,0.3); font-family: 'Barlow Condensed', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--red); margin-bottom: 12px; }
+    .monthly-row { display: flex; gap: 8px; align-items: flex-end; height: 80px; margin-bottom: 10px; }
+    .mo-bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+    .mo-bar { width: 100%; background: var(--surface3); border-top: 2px solid var(--red-dim); min-height: 2px; }
+    .mo-bar.current { border-color: var(--red); background: rgba(232,48,42,0.12); }
+    .mo-label { font-size: 9px; color: var(--muted); font-family: 'Barlow Condensed', sans-serif; letter-spacing: 1px; }
+    .mo-val { font-size: 9px; color: var(--text); font-family: 'Space Mono', monospace; }
+    footer { text-align: center; padding: 20px; font-size: 9px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; border-top: 1px solid var(--border); margin-top: 10px; }
+    @media (max-width: 1100px) { .kpi-row { grid-template-columns: repeat(2, 1fr); } .mid-grid { grid-template-columns: 1fr 1fr; } .atlas-inner { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 700px) { main { padding: 16px; } .kpi-row { grid-template-columns: 1fr 1fr; } .mid-grid { grid-template-columns: 1fr; } .atlas-inner { grid-template-columns: 1fr; } header { padding: 14px 16px; } }
+  </style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <span class="logo-sock">SOCK</span><span class="logo-riot">RIOT</span>
+    <span class="logo-tag">// Operator Dashboard</span>
+  </div>
+  <div class="header-right">
+    <span class="last-sync"><span class="sync-dot"></span>SYNCED <span id="last-sync-time">--</span></span>
+  </div>
+</header>
+<div class="ticker"><div class="ticker-inner" id="ticker-inner"></div></div>
+<main>
+  <div class="atlas-panel">
+    <div class="section-label">Atlas Feed</div>
+    <div class="atlas-inner">
+      <div class="atlas-metric">
+        <div class="atlas-badge">↑ ATLAS</div>
+        <div class="atlas-metric-label">Today's Revenue</div>
+        <div class="atlas-metric-value" id="atlas-today">$0</div>
+        <div class="atlas-metric-sub good" id="atlas-today-orders">— orders</div>
+      </div>
+      <div class="atlas-metric">
+        <div style="height:30px"></div>
+        <div class="atlas-metric-label">MTD Revenue</div>
+        <div class="atlas-metric-value" id="atlas-mtd">$0</div>
+        <div class="atlas-metric-sub" id="atlas-mtd-vs">vs last month</div>
+      </div>
+      <div class="atlas-metric">
+        <div style="height:30px"></div>
+        <div class="atlas-metric-label">Rolling 30-Day Margin</div>
+        <div class="atlas-metric-value" id="atlas-margin">0%</div>
+        <div class="atlas-metric-sub" id="atlas-margin-sub">after COGS + fees</div>
+      </div>
+    </div>
+  </div>
+  <div class="section-label">Pulse</div>
+  <div class="kpi-row">
+    <div class="kpi-card"><div class="kpi-label">Orders Today</div><div class="kpi-value" id="kpi-orders-today">0</div><div class="kpi-delta up" id="kpi-orders-delta">↑ vs yesterday</div></div>
+    <div class="kpi-card"><div class="kpi-label">Revenue Today</div><div class="kpi-value money" id="kpi-rev-today">0</div><div class="kpi-delta" id="kpi-rev-delta">— avg order value</div></div>
+    <div class="kpi-card"><div class="kpi-label">Orders This Month</div><div class="kpi-value" id="kpi-orders-month">0</div><div class="kpi-delta" id="kpi-orders-month-sub">MTD</div></div>
+    <div class="kpi-card"><div class="kpi-label">Revenue This Month</div><div class="kpi-value money" id="kpi-rev-month">0</div><div class="kpi-delta up" id="kpi-rev-month-delta">MTD</div></div>
+  </div>
+  <div class="section-label">Breakdown</div>
+  <div class="mid-grid">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Daily Revenue — Last 14 Days</span><span class="panel-meta" id="chart-period">—</span></div>
+      <div class="panel-body"><div class="rev-chart" id="rev-chart"></div><div class="rev-total-row"><span class="rev-total-label">14-Day Total</span><span class="rev-total-val" id="rev-14-total">$—</span></div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Recent Orders</span><span class="panel-meta" id="orders-count">—</span></div>
+      <div class="panel-body" id="orders-list"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Top Sellers — 30 Days</span><span class="panel-meta">by units</span></div>
+      <div class="panel-body" id="top-sellers"></div>
+    </div>
+  </div>
+  <div class="mid-grid" style="grid-template-columns: 1fr 2fr;">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Monthly Revenue</span><span class="panel-meta">6-month trend</span></div>
+      <div class="panel-body" id="monthly-panel"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Inventory</span><span class="panel-meta" id="inv-alert-count">—</span></div>
+      <div class="panel-body"><div class="inv-grid" id="inv-grid"></div></div>
+    </div>
+  </div>
+</main>
+<footer>SOCK RIOT OPERATOR DASHBOARD — DUBBLE-O DESIGN CO. — CHELSEA, MI<br><span style="color:#3A3A3A;margin-top:4px;display:block;">DATA READS FROM data/sock-riot-data.json — SHOPIFY SYNC VIA CRON — FEEDS ATLAS</span></footer>
+<script>
+const MOCK = {
+  meta: { lastSync: new Date(Date.now() - 1000*60*4), store: "sockriot.myshopify.com" },
+  today: { orders: 7, revenue: 247.82, ordersYesterday: 5, revenueYesterday: 189.50 },
+  month: { orders: 94, revenue: 3218.44, lastMonthRevenue: 2875.10, cogs: 1480.00, fees: 248.00 },
+  rolling30: { revenue: 4102.50, cogs: 1887.15, fees: 316.40 },
+  daily14: [
+    {label:"M3/2",rev:312.40},{label:"T3/3",rev:85.00},{label:"W3/4",rev:198.75},{label:"T3/5",rev:420.00},
+    {label:"F3/6",rev:265.50},{label:"S3/7",rev:540.80},{label:"S3/8",rev:410.20},{label:"M3/9",rev:175.00},
+    {label:"T3/10",rev:230.60},{label:"W3/11",rev:308.90},{label:"T3/12",rev:190.40},{label:"F3/13",rev:485.30},
+    {label:"S3/14",rev:352.50},{label:"Su3/15",rev:247.82,today:true}
+  ],
+  monthly6: [
+    {label:"OCT",rev:1240},{label:"NOV",rev:3850},{label:"DEC",rev:7420},
+    {label:"JAN",rev:1980},{label:"FEB",rev:2875},{label:"MAR",rev:3218,current:true}
+  ],
+  orders: [
+    {id:"1089",name:"Marcus T.",items:"Fuck Off I'm Reading × 2, Dog Person × 1",amount:59.97,status:"new"},
+    {id:"1088",name:"Jennifer K.",items:"This Meeting Is Bullshit × 1",amount:14.99,status:"new"},
+    {id:"1087",name:"Alicia M.",items:"Turns Out I'm Tough × 2",amount:34.98,status:"shipped"},
+    {id:"1086",name:"Devon R.",items:"The Riot Pack (3-pair bundle)",amount:39.99,status:"fulfilled"},
+    {id:"1085",name:"Stephanie W.",items:"Take No Shit × 1, Love Who You Love × 1",amount:29.98,status:"fulfilled"}
+  ],
+  topSellers: [
+    {rank:1,name:"Fuck Off I'm Reading",sku:"BQ-FOIR-W-CREW",units:38},
+    {rank:2,name:"This Meeting Is Bullshit",sku:"BQ-TMIB-M-CREW",units:31},
+    {rank:3,name:"Turns Out I'm Tough",sku:"BQ-TOIT-W-CREW",units:27},
+    {rank:4,name:"Dog Person",sku:"BQ-DOGP-W-ANKLE",units:19},
+    {rank:5,name:"Take No Shit",sku:"BQ-TNS-W-CREW",units:14}
+  ],
+  inventory: [
+    {name:"Fuck Off I'm Reading",sku:"FOIR-W-CREW",qty:12},
+    {name:"This Meeting Is Bullshit",sku:"TMIB-M-CREW",qty:8},
+    {name:"Turns Out I'm Tough",sku:"TOIT-W-CREW",qty:4,alert:"low"},
+    {name:"Dog Person",sku:"DOGP-W-ANKLE",qty:15},
+    {name:"Take No Shit",sku:"TNS-W-CREW",qty:2,alert:"critical"},
+    {name:"Love Who You Love",sku:"LWYL-W-CREW",qty:9},
+    {name:"My Cat Is My Therapist",sku:"MCIT-W-CREW",qty:11},
+    {name:"Sleep Is For The Weak",sku:"SIFW-M-CREW",qty:0,alert:"critical"},
+    {name:"I Paused My Game For This",sku:"IPGF-M-CREW",qty:6},
+    {name:"Introvert",sku:"INTR-W-ANKLE",qty:3,alert:"low"},
+    {name:"Resting Witch Face",sku:"RWTF-W-CREW",qty:18},
+    {name:"In My Defense I Was Left Unsupervised",sku:"IMDW-W-CREW",qty:7}
+  ]
+};
+
+// Load from data/sock-riot-data.json if available, otherwise use MOCK
+async function loadData() {
+  try {
+    const r = await fetch('data/sock-riot-data.json');
+    if (r.ok) return await r.json();
+  } catch(e) {}
+  return MOCK;
+}
+
+function fmt(n) { return n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function fmtInt(n) { return n.toLocaleString('en-US'); }
+function timeAgo(d) {
+  const diff = Math.floor((Date.now() - new Date(d)) / 1000);
+  if (diff < 60) return diff + 's ago';
+  if (diff < 3600) return Math.floor(diff/60) + 'm ago';
+  return Math.floor(diff/3600) + 'h ago';
+}
+
+function render(D) {
+  document.getElementById('last-sync-time').textContent = timeAgo(D.meta.lastSync);
+  setInterval(() => { document.getElementById('last-sync-time').textContent = timeAgo(D.meta.lastSync); }, 10000);
+
+  const tickerItems = [
+    `TODAY: ${D.today.orders} ORDERS — $${fmt(D.today.revenue)}`,
+    `MTD: $${fmt(D.month.revenue)} / ${D.month.orders} ORDERS`,
+    D.inventory.filter(i=>i.alert==='critical').map(i=>`OUT/CRITICAL: ${i.name.toUpperCase()}`).join(' — ') || 'ALL STOCK OK',
+    `30-DAY MARGIN: ${Math.round((D.rolling30.revenue-D.rolling30.cogs-D.rolling30.fees)/D.rolling30.revenue*100)}%`,
+    `TOP SELLER: ${D.topSellers[0].name.toUpperCase()} (${D.topSellers[0].units} UNITS)`
+  ];
+  const tickStr = tickerItems.map(t=>`<span>${t}</span>`).join('');
+  document.getElementById('ticker-inner').innerHTML = tickStr + tickStr;
+
+  document.getElementById('atlas-today').textContent = `$${fmt(D.today.revenue)}`;
+  document.getElementById('atlas-today-orders').textContent = `${D.today.orders} orders`;
+  const mtdPct = ((D.month.revenue - D.month.lastMonthRevenue) / D.month.lastMonthRevenue * 100).toFixed(1);
+  document.getElementById('atlas-mtd').textContent = `$${fmt(D.month.revenue)}`;
+  document.getElementById('atlas-mtd-vs').textContent = `+${mtdPct}% vs last month`;
+  document.getElementById('atlas-mtd-vs').classList.add('good');
+  const margin30 = ((D.rolling30.revenue-D.rolling30.cogs-D.rolling30.fees)/D.rolling30.revenue*100).toFixed(1);
+  document.getElementById('atlas-margin').textContent = `${margin30}%`;
+  document.getElementById('atlas-margin-sub').textContent = `$${fmt(D.rolling30.revenue-D.rolling30.cogs-D.rolling30.fees)} net on $${fmt(D.rolling30.revenue)}`;
+
+  document.getElementById('kpi-orders-today').textContent = D.today.orders;
+  const ordDelta = D.today.orders - D.today.ordersYesterday;
+  document.getElementById('kpi-orders-delta').textContent = `${ordDelta>=0?'↑':'↓'} ${Math.abs(ordDelta)} vs yesterday`;
+  document.getElementById('kpi-orders-delta').className = `kpi-delta ${ordDelta>=0?'up':'down'}`;
+  document.getElementById('kpi-rev-today').textContent = fmt(D.today.revenue);
+  document.getElementById('kpi-rev-delta').textContent = `$${(D.today.revenue/D.today.orders).toFixed(2)} avg order value`;
+  document.getElementById('kpi-orders-month').textContent = fmtInt(D.month.orders);
+  document.getElementById('kpi-rev-month').textContent = fmt(D.month.revenue);
+  const revDelta = ((D.month.revenue-D.month.lastMonthRevenue)/D.month.lastMonthRevenue*100).toFixed(1);
+  document.getElementById('kpi-rev-month-delta').textContent = `↑ ${revDelta}% vs last month`;
+  document.getElementById('kpi-rev-month-delta').className = `kpi-delta ${revDelta>=0?'up':'down'}`;
+
+  const maxRev = Math.max(...D.daily14.map(d=>d.rev));
+  const chart = document.getElementById('rev-chart');
+  D.daily14.forEach(day => {
+    const pct = (day.rev/maxRev*100).toFixed(1);
+    chart.innerHTML += `<div class="rev-bar-wrap"><div class="rev-bar ${day.today?'today':''}" style="height:${pct}%" title="$${fmt(day.rev)}"></div><div class="rev-bar-label">${day.label.replace(/[A-Z]/g,'')}</div></div>`;
+  });
+  document.getElementById('rev-14-total').textContent = `$${fmt(D.daily14.reduce((s,d)=>s+d.rev,0))}`;
+  document.getElementById('chart-period').textContent = `${D.daily14[0].label} – ${D.daily14[13].label}`;
+
+  const ol = document.getElementById('orders-list');
+  document.getElementById('orders-count').textContent = `${D.orders.length} recent`;
+  const statusLabel = {new:'NEW',shipped:'SHIPPED',fulfilled:'FULFILLED'};
+  const statusClass = {new:'status-new',shipped:'status-shipped',fulfilled:'status-fulfilled'};
+  D.orders.forEach(o => {
+    ol.innerHTML += `<div class="order-row"><div class="order-id">#${o.id}</div><div class="order-info"><div class="order-name">${o.name}</div><div class="order-items">${o.items}</div></div><div class="order-right"><div class="order-amount">$${fmt(o.amount)}</div><div class="order-status ${statusClass[o.status]}">${statusLabel[o.status]}</div></div></div>`;
+  });
+
+  const ts = document.getElementById('top-sellers');
+  const maxUnits = D.topSellers[0].units;
+  const rankClass = ['gold','silver','bronze','',''];
+  D.topSellers.forEach((s,i) => {
+    const pct = (s.units/maxUnits*100).toFixed(0);
+    ts.innerHTML += `<div class="seller-row"><div class="seller-rank ${rankClass[i]}">${s.rank}</div><div class="seller-info"><div class="seller-name">${s.name}</div><div class="seller-sku">${s.sku}</div></div><div class="seller-bar-wrap"><div class="seller-bar-bg"><div class="seller-bar-fill" style="width:${pct}%"></div></div></div><div class="seller-units">${s.units}</div></div>`;
+  });
+
+  const mp = document.getElementById('monthly-panel');
+  const maxMo = Math.max(...D.monthly6.map(m=>m.rev));
+  let moHTML = '<div class="monthly-row">';
+  D.monthly6.forEach(m => {
+    const pct = (m.rev/maxMo*100).toFixed(0);
+    moHTML += `<div class="mo-bar-wrap"><div class="mo-val">$${(m.rev/1000).toFixed(1)}k</div><div class="mo-bar ${m.current?'current':''}" style="height:${pct}%"></div><div class="mo-label">${m.label}</div></div>`;
+  });
+  mp.innerHTML = moHTML + '</div>';
+
+  const ig = document.getElementById('inv-grid');
+  let alerts = 0;
+  D.inventory.forEach(item => {
+    let cls = 'good';
+    if (item.qty === 0 || item.alert === 'critical') cls = 'critical';
+    else if (item.alert === 'low') cls = 'low';
+    if (item.alert) alerts++;
+    const alertBadge = item.alert ? `<div class="inv-alert ${item.alert}">${item.qty===0?'OUT':item.alert.toUpperCase()}</div>` : '';
+    ig.innerHTML += `<div class="inv-card">${alertBadge}<div class="inv-name">${item.name}</div><div class="inv-sku">${item.sku}</div><div class="inv-stock-row"><div class="inv-count ${cls}">${item.qty}</div><div class="inv-label">UNITS</div></div></div>`;
+  });
+  document.getElementById('inv-alert-count').textContent = alerts > 0 ? `⚠ ${alerts} ALERTS` : 'ALL STOCKED';
+}
+
+loadData().then(render);
+</script>
+</body>
+</html>
